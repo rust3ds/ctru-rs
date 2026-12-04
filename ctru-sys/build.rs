@@ -116,12 +116,13 @@ fn main() {
         .flag("-fshort-enums")
         .get_compiler();
 
-    // Windows paths contain backslashes, which are escapes in a regex
+    // Normalize the host path and escape dots, which are regex metacharacters.
+    // Use a separator class so paths reported with either slash style match.
     let include_regex = include_path
         .to_string_lossy()
-        .split(['/', '\\'])
-        .map(escape_regex)
-        .join(r"[/\\]");
+        .replace('\\', "/")
+        .replace('.', r"\.")
+        .replace('/', r"[/\\]");
 
     // Build libctru bindings
     let binding_builder = Builder::default()
@@ -134,8 +135,8 @@ fn main() {
         .layout_tests(true)
         .ctypes_prefix("::libc")
         .prepend_enum_name(false)
-        .allowlist_file(format!(r"{include_regex}[/\\]3ds[.]h"))
-        .allowlist_file(format!(r"{include_regex}[/\\]3ds[/\\].*"))
+        .allowlist_file(format!(r"{include_regex}[/\\]3ds\.h$"))
+        .allowlist_file(format!(r"{include_regex}[/\\]3ds[/\\].*$"))
         .allowlist_function("__errno")
         .blocklist_function("gethost(id|name)")
         .blocklist_type("u(8|16|32|64)")
@@ -179,17 +180,6 @@ fn main() {
             .compiler(cpp)
             .build(gen_test_file);
     }
-}
-
-fn escape_regex(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for c in text.chars() {
-        if r".+*?()|[]{}^$".contains(c) {
-            escaped.push('\\');
-        }
-        escaped.push(c);
-    }
-    escaped
 }
 
 fn get_gcc_version(path_to_gcc: &Path) -> String {
