@@ -116,6 +116,14 @@ fn main() {
         .flag("-fshort-enums")
         .get_compiler();
 
+    // Normalize the host path and escape dots, which are regex metacharacters.
+    // Use a separator class so paths reported with either slash style match.
+    let include_regex = include_path
+        .to_string_lossy()
+        .replace('\\', "/")
+        .replace('.', r"\.")
+        .replace('/', r"[/\\]");
+
     // Build libctru bindings
     let binding_builder = Builder::default()
         .header(ctru_header.to_str().unwrap())
@@ -127,8 +135,8 @@ fn main() {
         .layout_tests(true)
         .ctypes_prefix("::libc")
         .prepend_enum_name(false)
-        .allowlist_file(include_path.join("3ds[.]h").to_string_lossy())
-        .allowlist_file(include_path.join("3ds/.*").to_string_lossy())
+        .allowlist_file(format!(r"{include_regex}[/\\]3ds\.h$"))
+        .allowlist_file(format!(r"{include_regex}[/\\]3ds[/\\].*$"))
         .allowlist_function("__errno")
         .blocklist_function("gethost(id|name)")
         .blocklist_type("u(8|16|32|64)")
